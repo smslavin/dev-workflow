@@ -1,0 +1,13 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "dev-workflow",
+  "description": "The dev-workflow plugin, served from its own repo.",
+  "owner": { "name": "Sean Slavin" },
+  "plugins": [
+    {
+      "name": "dev-workflow",
+      "description": "Issue → plan → verify → review loop: skills, setup, and path/test/format hooks driven by .claude/workflow.json.",
+      "source": "./"
+    }
+  ]
+}

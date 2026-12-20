@@ -1,0 +1,21 @@
+{
+  "description": "Guard protected paths and lock tests during a bug fix (PreToolUse), and format edited files (PostToolUse). Rules come from the project's .claude/workflow.json; without one, both hooks do nothing.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-paths.sh\"", "timeout": 10 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/format.sh\"", "timeout": 60 }
+        ]
+      }
+    ]
+  }
+}

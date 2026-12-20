@@ -1,0 +1,7 @@
+{
+  "name": "dev-workflow",
+  "version": "0.1.0",
+  "description": "Issue → plan → verify → review loop for solo development: plan-change and fix-bug skills, a setup-workflow skill that fits the loop to a repo, and hooks that guard paths, lock tests during a bug fix, and format edited files. Hooks read each repo's .claude/workflow.json and do nothing in a repo without one.",
+  "author": { "name": "Sean Slavin" },
+  "license": "MIT"
+}
