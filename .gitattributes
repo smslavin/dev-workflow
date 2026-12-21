@@ -1,0 +1,4 @@
+# Git for Windows checks text out with CRLF by default (core.autocrlf=true);
+# bash and awk scripts must stay LF or they fail with "$'\r': command not found".
+*.sh  text eol=lf
+*.awk text eol=lf

@@ -24,9 +24,21 @@ claude plugin marketplace add smslavin/dev-workflow
 claude plugin install dev-workflow@dev-workflow
 ```
 
-Needs `bash` and `jq`. A repo set up by `setup-workflow` also declares the plugin in its
-`.claude/settings.json`, so a machine without it shows the plugin as not installed
-instead of silently skipping the hooks. Declaring it there doesn't install it.
+The hooks need only `bash` and `awk`: macOS and Linux have both, and on Windows they come
+with Git for Windows, whose Git Bash Claude Code uses to run hooks. A repo set up by
+`setup-workflow` also declares the plugin in its `.claude/settings.json`, so a machine
+without it shows the plugin as not installed instead of silently skipping the hooks.
+Declaring it there doesn't install it.
+
+### Windows
+
+- Install Git for Windows. Without it, Claude Code runs hooks in PowerShell and these
+  hooks can't run, so nothing is guarded.
+- File paths are matched in any form Claude Code sends (`C:\x`, `C:/x`, `/c/x`) and
+  without regard to case, as on the Windows file system.
+- A formatter written as `.venv/bin/black` also finds `.venv/Scripts/black.exe`, so one
+  `workflow.json` serves both systems.
+- Repos keep `*.sh` files LF through `.gitattributes`; `setup-workflow` adds the line.
 
 Then, in a repo: `/setup-workflow`, review what it wrote, commit.
 
@@ -53,7 +65,10 @@ Globs match the path relative to the repo root, and `*` also matches `/`.
 ## Developing
 
 `scripts/verify.sh` checks shell syntax and JSON, runs the hook cases in
-`tests/hooks.sh`, and runs `claude plugin validate --strict`. Try a change in a real
+`tests/hooks.sh` (on macOS's bash 3.2 too), and runs `claude plugin validate --strict`.
+`scripts/verify.sh --linux` also runs the hook cases in Docker with mawk and gawk, the
+awk that Git for Windows ships. The Windows path cases run on any machine by forcing
+Windows mode. Try a change in a real
 session without installing it: `claude --plugin-dir <this repo>`.
 
 A release bumps `version` in `.claude-plugin/plugin.json`; machines pick it up with

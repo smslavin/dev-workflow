@@ -50,6 +50,9 @@ a local environment, and ends with `echo "VERIFY OK"` under `set -euo pipefail`.
 - a CI step that needs infrastructure stays CI-only: a comment names it, and CLAUDE.md
   says when to run it by hand
 - prefer commands over pipelines whose exit status can hide a failure
+- it must also run in Git Bash on Windows: find the venv's binaries with
+  `bin=.venv/bin; [ -d .venv/Scripts ] && bin=.venv/Scripts` and call `"$bin/black"`,
+  and use `python` from that venv rather than `python3` from the system
 - if a check needs isolation (an example that writes state next to itself), run it in a
   fresh temporary copy of the tracked files
 
@@ -60,8 +63,9 @@ a local environment, and ends with `echo "VERIFY OK"` under `set -euo pipefail`.
   tests sit in the source files (inline Rust tests); `fix-bug` then checks by diff. Where
   a doc's stated output is the test, the doc is the test path
 - `format`: extension → formatter command, run from the repo root with the file appended
-  (`".venv/bin/black -q"`, `"rustfmt --edition 2021"`); `format_skip`: submodule or
-  vendored globs
+  (`".venv/bin/black -q"`, `"rustfmt --edition 2021"`). A `.venv/bin/` command also
+  finds `.venv/Scripts/` on Windows, so write the macOS/Linux form. `format_skip`:
+  submodule or vendored globs
 
 **`.claude/settings.json`**: merge `templates/settings.json` into any existing file.
 Never drop existing keys. If the repo's settings already define hooks that run
@@ -82,6 +86,9 @@ owns, the rules and settled decisions you found, testing. Rules only, no tour of
 If the repo has AGENTS.md, point it at CLAUDE.md's workflow.
 
 **`.gitignore`**: add `.claude/state/` (the test lock).
+
+**`.gitattributes`**: add `*.sh text eol=lf`. Git for Windows checks text out with CRLF
+by default, and bash fails on a CRLF script with `$'\r': command not found`.
 
 ## 4. Run it
 
