@@ -1,9 +1,9 @@
 {
-  "description": "Guard protected paths and lock tests during a bug fix (PreToolUse), and format edited files (PostToolUse). Rules come from the project's .claude/workflow.json; without one, both hooks do nothing. Both run in bash (Git Bash on Windows) and need only bash and awk.",
+  "description": "Guard protected paths and lock tests during a bug fix (PreToolUse), and format edited files (PostToolUse). Rules come from the project's .claude/workflow.json; without one, both hooks do nothing. Both run in bash (Git Bash on Windows) and need only bash and awk. The matchers also name GitHub Copilot's tools; VS Code ignores matchers, so the scripts check the tool name themselves (edit_targets in lib/common.sh).",
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|edit|create|str_replace_editor|apply_patch|create_file|replace_string_in_file|multi_replace_string_in_file|insert_edit_into_file|edit_notebook_file",
         "hooks": [
           {
             "type": "command",
@@ -16,7 +16,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit",
+        "matcher": "Edit|Write|MultiEdit|edit|create|str_replace_editor|apply_patch|create_file|replace_string_in_file|multi_replace_string_in_file|insert_edit_into_file",
         "hooks": [
           {
             "type": "command",

@@ -72,3 +72,50 @@ project_root() {
   [ -n "$dir" ] || dir="$(pwd)"
   norm_path "$dir"
 }
+
+# edit_targets <hook input, flattened> → the files the tool call writes, one per line;
+# nothing for a tool that writes no file. Claude Code sends Edit/Write/MultiEdit/
+# NotebookEdit with tool_input.file_path or notebook_path, and only for the tools the
+# matcher names. GitHub Copilot reads the same plugin but its tools have other names
+# and camelCase fields (filePath; replacements[].filePath; apply_patch puts the paths
+# inside its patch text), and VS Code ignores the matcher and runs the hook for every
+# tool, reads included. So the tool name is checked here, not only in hooks.json.
+edit_targets() {
+  local input="$1" tool args
+  tool="$(printf '%s\n' "$input" | json_get tool_name)"
+  [ -n "$tool" ] || tool="$(printf '%s\n' "$input" | json_get toolName)"
+  case "$tool" in
+    "" | Edit | Write | MultiEdit | NotebookEdit) ;;  # Claude Code ("" for older callers)
+    create_file | replace_string_in_file | multi_replace_string_in_file | \
+      insert_edit_into_file | edit_notebook_file | apply_patch) ;;  # VS Code, model names
+    copilot_createFile | copilot_replaceString | copilot_multiReplaceString | \
+      copilot_insertEdit | copilot_editNotebook | copilot_applyPatch | \
+      createFile | replaceString | multiReplaceString | insertEdit | editNotebook | applyPatch) ;;
+    create | edit | str_replace | insert | str_replace_editor) ;;  # Copilot CLI
+    *) return 0 ;;
+  esac
+  # Tool arguments as one JSON string (the camelCase toolArgs form): flatten them too.
+  args="$(printf '%s\n' "$input" | awk -F'\t' '($1 == "tool_input" || $1 == "toolArgs") && $2 ~ /^[ ]*\{/ {
+    print substr($0, length($1) + 2); exit }')"
+  [ -z "$args" ] || input="$input"$'\n'"$(printf '%s' "$args" | json_flat | sed 's/^/tool_input./')"
+  [ "$(printf '%s\n' "$input" | json_get tool_input.command)" = view ] && return 0
+  printf '%s\n' "$input" | awk -F'\t' '
+    { k = $1; sub(/^(tool_input|toolArgs)\./, "", k); if (k == $1) next
+      v = substr($0, length($1) + 2) }
+    k ~ /^(file_path|notebook_path|filePath|path)$/ { print v; next }
+    k ~ /^(replacements|edits)\.[0-9]+\.(file_path|filePath|path)$/ { print v; next }
+    k ~ /^(input|patch)$/ {  # apply_patch text; newlines arrive as a literal \n
+      n = split(v, lines, /\\n/)
+      for (i = 1; i <= n; i++)
+        if (match(lines[i], /^\*\*\* (Add|Update|Delete) File: |^\*\*\* Move to: /))
+          print substr(lines[i], RLENGTH + 1)
+    }' | tr -d '\r' | awk '!seen[$0]++'
+}
+
+# abs_path <root> <path> → <path>, joined to <root> when relative; both normalized
+abs_path() {
+  case "$2" in
+    /* | [a-zA-Z]:/*) printf '%s' "$2" ;;
+    *) printf '%s/%s' "$1" "${2#./}" ;;
+  esac
+}
