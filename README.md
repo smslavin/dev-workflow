@@ -86,4 +86,4 @@ Windows mode. Try a change in a real
 session without installing it: `claude --plugin-dir <this repo>`.
 
 A release bumps `version` in `.claude-plugin/plugin.json`; machines pick it up with
-`claude plugin marketplace update dev-workflow` and `claude plugin update dev-workflow`.
+`claude plugin marketplace update dev-workflow` and `claude plugin update dev-workflow@dev-workflow`, then a restart.
