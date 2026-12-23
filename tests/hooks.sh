@@ -113,7 +113,9 @@ cp "$tmp/lf.json" "$repo/.claude/workflow.json"
 W="DEV_WORKFLOW_ASSUME_WINDOWS=1"
 guard "windows: backslash path" 2 "$(printf '%s' "$repo/build/x.pdf" | tr '/' '\\')" "$W"
 guard "windows: mixed slashes" 2 "$repo\\build\\x.pdf" "$W"
-guard "windows: path in another case" 2 "$(printf '%s' "$repo/build/x.pdf" | tr 'a-z' 'A-Z')" "$W"
+# Only the part inside the repo changes case: the hooks find workflow.json on disk, and
+# the case-sensitive file systems these tests also run on (Linux) can't find /TMP/...
+guard "windows: path in another case" 2 "$repo/BUILD/X.PDF" "$W"
 guard "not windows: case matters" 0 "$repo/BUILD/x.pdf"
 guard "windows: ordinary file" 0 "$repo\\src\\a.py" "$W"
 
