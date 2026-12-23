@@ -40,6 +40,20 @@ Declaring it there doesn't install it.
   `workflow.json` serves both systems.
 - Repos keep `*.sh` files LF through `.gitattributes`; `setup-workflow` adds the line.
 
+### GitHub Copilot
+
+Copilot (VS Code agent mode and Copilot CLI) loads this plugin's hooks too, but its tools
+have other names (`replace_string_in_file`, `create_file`, `apply_patch`, `edit`,
+`create`, ...) and fields (`filePath`, `path`), and VS Code ignores a hook's `matcher`,
+so the hooks run for every tool. The scripts therefore pick out the files a call writes
+themselves (`edit_targets` in `hooks/lib/common.sh`) and leave reads and other tools alone.
+A block goes to stderr with exit 2, and to stdout as `permissionDecision` JSON for
+Copilot CLI. Copilot does not set `CLAUDE_PROJECT_DIR`; the hooks use the payload's `cwd`.
+
+On Windows, VS Code may run the hook command in PowerShell, so `bash` must be on `PATH`
+(Git for Windows' `bin` folder). Copilot treats a hook that fails to start as a denial,
+and since VS Code runs these hooks for every tool, a missing `bash` blocks every tool.
+
 Then, in a repo: `/setup-workflow`, review what it wrote, commit.
 
 ## `.claude/workflow.json`

@@ -58,6 +58,31 @@ raw "cwd when CLAUDE_PROJECT_DIR is unset" 2 "{\"cwd\":\"$repo\",\"tool_input\":
 raw "escapes, newlines and nesting in other fields" 2 \
   "{\"tool_input\":{\"old_string\":\"a\\nb \\\"q\\\" [1,{}] \\\\\",\"edits\":[{\"x\":1}],\"file_path\":\"$repo/build/x\"}}"
 
+# GitHub Copilot: other tool names and fields, and VS Code runs the hook for every
+# tool (it ignores the matcher), so a read of a protected file must pass.
+B="$repo/build/x"
+raw "vscode replace_string_in_file" 2 "{\"tool_name\":\"replace_string_in_file\",\"tool_input\":{\"filePath\":\"$B\",\"oldString\":\"a\",\"newString\":\"b\"}}"
+raw "vscode create_file" 2 "{\"tool_name\":\"create_file\",\"tool_input\":{\"filePath\":\"$B\",\"content\":\"x\"}}"
+raw "vscode insert_edit_into_file" 2 "{\"tool_name\":\"insert_edit_into_file\",\"tool_input\":{\"filePath\":\"$B\",\"code\":\"x\"}}"
+raw "vscode edit_notebook_file" 2 "{\"tool_name\":\"edit_notebook_file\",\"tool_input\":{\"filePath\":\"$repo/build/n.ipynb\"}}"
+raw "vscode multi_replace, 2nd file protected" 2 "{\"tool_name\":\"multi_replace_string_in_file\",\"tool_input\":{\"replacements\":[{\"filePath\":\"$repo/src/a.py\"},{\"filePath\":\"$B\"}]}}"
+raw "vscode multi_replace, none protected" 0 "{\"tool_name\":\"multi_replace_string_in_file\",\"tool_input\":{\"replacements\":[{\"filePath\":\"$repo/src/a.py\"}]}}"
+raw "vscode apply_patch, protected file" 2 "{\"tool_name\":\"apply_patch\",\"tool_input\":{\"input\":\"*** Begin Patch\\n*** Update File: $repo/src/a.py\\n@@\\n-a\\n+b\\n*** Add File: $B\\n+x\\n*** End Patch\"}}"
+raw "vscode apply_patch, move into protected" 2 "{\"tool_name\":\"apply_patch\",\"tool_input\":{\"input\":\"*** Begin Patch\\n*** Update File: $repo/src/a.py\\n*** Move to: $B\\n*** End Patch\"}}"
+raw "vscode apply_patch, ordinary files" 0 "{\"tool_name\":\"apply_patch\",\"tool_input\":{\"input\":\"*** Begin Patch\\n*** Update File: $repo/src/a.py\\n-a\\n+b\\n*** End Patch\"}}"
+raw "vscode read_file of a protected file" 0 "{\"tool_name\":\"read_file\",\"tool_input\":{\"filePath\":\"$B\"}}"
+raw "vscode run_in_terminal" 0 "{\"tool_name\":\"run_in_terminal\",\"tool_input\":{\"command\":\"ls build\"}}"
+raw "cli edit (path)" 2 "{\"tool_name\":\"edit\",\"tool_input\":{\"path\":\"$B\",\"old_str\":\"a\",\"new_str\":\"b\"}}"
+raw "cli create (path)" 2 "{\"tool_name\":\"create\",\"tool_input\":{\"path\":\"$B\",\"file_text\":\"x\"}}"
+raw "cli view of a protected file" 0 "{\"tool_name\":\"view\",\"tool_input\":{\"path\":\"$B\"}}"
+raw "cli str_replace_editor view" 0 "{\"tool_name\":\"str_replace_editor\",\"tool_input\":{\"command\":\"view\",\"path\":\"$B\"}}"
+raw "cli camelCase, toolArgs as a JSON string" 2 "{\"toolName\":\"edit\",\"toolArgs\":\"{\\\"path\\\":\\\"$B\\\",\\\"old_str\\\":\\\"a\\\\nb\\\"}\"}"
+raw "path relative to the repo" 2 "{\"tool_name\":\"edit\",\"tool_input\":{\"path\":\"build/x\"}}"
+raw "unknown tool with a path" 0 "{\"tool_name\":\"some_mcp_tool\",\"tool_input\":{\"path\":\"$B\"}}"
+out="$(printf '{"tool_name":"edit","tool_input":{"path":"%s"}}' "$B" |
+  env CLAUDE_PROJECT_DIR="$repo" "$sh" "$here/hooks/guard-paths.sh" 2>/dev/null)"
+check "deny JSON on stdout" "$out" '{"permissionDecision":"deny","permissionDecisionReason":"BLOCKED: build/x: generated \"build\" output"}'
+
 mkdir -p "$repo/.claude/state"; printf '#5 abc123\r\n' > "$repo/.claude/state/tests-locked"
 guard "tests locked" 2 "$repo/tests/test_a.py"
 guard "doc-as-test locked" 2 "$repo/03_example/README.md"
@@ -106,6 +131,16 @@ fmt() {  # fmt <name> <relative path> <expected content> [env...]
     env PATH="$bin:$PATH" CLAUDE_PROJECT_DIR="$repo" "$@" "$sh" "$here/hooks/format.sh"
   check "format $name (exit $?)" "$(cat "$repo/$rel")" "$want"
 }
+fmtj() {  # fmtj <name> <hook input JSON> <relative path> <expected content>
+  printf 'abc\n' > "$repo/$3"
+  printf '%s' "$2" | env PATH="$bin:$PATH" CLAUDE_PROJECT_DIR="$repo" "$sh" "$here/hooks/format.sh"
+  check "format $1 (exit $?)" "$(cat "$repo/$3")" "$4"
+}
+fmtj "vscode create_file" "{\"tool_name\":\"create_file\",\"tool_input\":{\"filePath\":\"$repo/f.txt\"}}" f.txt ABC
+fmtj "vscode read_file left alone" "{\"tool_name\":\"read_file\",\"tool_input\":{\"filePath\":\"$repo/g.txt\"}}" g.txt abc
+printf 'abc\n' > "$repo/h.txt"
+fmtj "vscode apply_patch, both files" "{\"tool_name\":\"apply_patch\",\"tool_input\":{\"input\":\"*** Begin Patch\\n*** Update File: $repo/h.txt\\n*** Add File: $repo/i.txt\\n*** End Patch\"}}" i.txt ABC
+check "format vscode apply_patch, first file" "$(cat "$repo/h.txt")" ABC
 fmt "by extension" a.txt ABC
 fmt "format_skip" vendor/b.txt abc
 fmt "no formatter for extension" c.md abc
