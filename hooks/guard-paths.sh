@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# PreToolUse guard for file edits, driven by .claude/workflow.json:
+# PreToolUse guard for file edits, driven by .claude/workflow.json in the edited
+# file's repo, and in any repo above it:
 #   "protected": [{"path": "<glob>", "reason": "..."}]  never edited
 #   "tests":     ["<glob>", ...]  frozen while .claude/state/tests-locked exists
 # Globs match the path relative to the repo root, with forward slashes; * also
@@ -14,13 +15,7 @@ input="$(json_flat)"
 targets="$(edit_targets "$input")"
 [ -n "$targets" ] || exit 0
 
-root="$(project_root "$input")"
-config="$root/.claude/workflow.json"
-[ -f "$config" ] || exit 0
-rules="$(json_flat < "$config")"
-protected="$(printf '%s\n' "$rules" | json_pairs protected path reason)"
-tests="$(printf '%s\n' "$rules" | json_list tests)"
-lock="$root/.claude/state/tests-locked"
+session="$(session_dir "$input")"
 
 block() {
   local msg="BLOCKED: $rel: $1" esc
@@ -31,27 +26,41 @@ block() {
 }
 on_windows && shopt -s nocasematch  # Windows paths are case-insensitive
 
-while IFS= read -r file; do
-  [ -n "$file" ] || continue
-  rel="$(rel_path "$root" "$(abs_path "$root" "$(norm_path "$file")")")"
-  [ -n "$rel" ] || continue  # outside the project: not this repo's rules
+# check <root> <file>: the rules of <root>/.claude/workflow.json, globs relative to <root>
+check() {
+  local root="$1" rules pattern reason lock
+  rel="$(rel_path "$root" "$2")"
+  [ -n "$rel" ] || return 0
+  rules="$(json_flat < "$root/.claude/workflow.json")"
 
   while IFS="$(printf '\t')" read -r pattern reason; do
     [ -n "$pattern" ] || continue
     # shellcheck disable=SC2254  # unquoted on purpose: the pattern is a glob
     case "$rel" in $pattern) block "$reason" ;; esac
-  done <<<"$protected"
+  done <<<"$(printf '%s\n' "$rules" | json_pairs protected path reason)"
 
   # Test lock: the fix-bug skill sets it after committing the failing test, so the
   # fix cannot weaken the test that proves it.
-  [ -f "$lock" ] || continue
+  lock="$root/.claude/state/tests-locked"
+  [ -f "$lock" ] || return 0
   while IFS= read -r pattern; do
     [ -n "$pattern" ] || continue
     # shellcheck disable=SC2254
     case "$rel" in $pattern)
       block "tests are locked for a bug fix ($(head -n 1 "$lock" | tr -d '\r')). Fix the code, not the test. If the test itself is wrong, stop and tell the user; they can run 'rm .claude/state/tests-locked'." ;;
     esac
-  done <<<"$tests"
+  done <<<"$(printf '%s\n' "$rules" | json_list tests)"
+}
+
+# Every workflow.json above the file applies, not just the nearest, so a parent repo
+# that protects a submodule keeps doing so after the submodule gets its own rules.
+while IFS= read -r file; do
+  [ -n "$file" ] || continue
+  file="$(abs_path "$session" "$(norm_path "$file")")"
+  while IFS= read -r root; do
+    [ -n "$root" ] || continue
+    check "$root" "$file"
+  done <<<"$(config_roots "$file")"
 done <<<"$targets"
 
 exit 0

@@ -48,7 +48,7 @@ have other names (`replace_string_in_file`, `create_file`, `apply_patch`, `edit`
 so the hooks run for every tool. The scripts therefore pick out the files a call writes
 themselves (`edit_targets` in `hooks/lib/common.sh`) and leave reads and other tools alone.
 A block goes to stderr with exit 2, and to stdout as `permissionDecision` JSON for
-Copilot CLI. Copilot does not set `CLAUDE_PROJECT_DIR`; the hooks use the payload's `cwd`.
+Copilot CLI.
 
 On Windows, VS Code may run the hook command in PowerShell, so `bash` must be on `PATH`
 (Git for Windows' `bin` folder). Copilot treats a hook that fails to start as a denial,
@@ -74,7 +74,12 @@ Then, in a repo: `/setup-workflow`, review what it wrote, commit.
 | `format` | File extension → formatter command, run from the repo root with the file path appended. A formatter that isn't installed is skipped. |
 | `format_skip` | Globs the formatter leaves alone: submodules, vendored code. |
 
-Globs match the path relative to the repo root, and `*` also matches `/`.
+Globs match the path relative to the folder that holds `.claude/workflow.json`, and `*`
+also matches `/`. The hooks find that folder by walking up from each edited file, not from
+the folder the session was opened in. So a session opened in a parent of several repos, or
+a multi-root workspace, still applies each repo's rules. The guard applies every
+`workflow.json` above the file: a repo that protects its submodule keeps doing so after the
+submodule gets its own rules. The formatter uses the nearest one.
 
 ## Developing
 
