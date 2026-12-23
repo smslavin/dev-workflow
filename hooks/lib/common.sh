@@ -65,12 +65,28 @@ rel_path() {
   case "$f" in "$r"/*) printf '%s' "${file:${#root}+1}" ;; esac
 }
 
-# project_root <hook input, flattened> → normalized project directory
-project_root() {
+# session_dir <hook input, flattened> → normalized folder the session runs in. Only
+# relative tool paths are resolved against it; the rules come from config_roots.
+session_dir() {
   local dir="${CLAUDE_PROJECT_DIR:-}"
   [ -n "$dir" ] || dir="$(printf '%s\n' "$1" | json_get cwd)"
   [ -n "$dir" ] || dir="$(pwd)"
   norm_path "$dir"
+}
+
+# config_roots <file> → each folder above <file> holding .claude/workflow.json, nearest
+# first. <file> is absolute and normalized; it need not exist yet. Walking up from the
+# file, not the session folder, applies each repo's rules when a session is opened in a
+# parent folder or a multi-root workspace.
+config_roots() {
+  local dir="${1%/*}" parent
+  while [ -n "$dir" ]; do
+    if [ -f "$dir/.claude/workflow.json" ]; then printf '%s\n' "$dir"; fi
+    parent="${dir%/*}"
+    [ "$parent" != "$dir" ] || break  # c: on Windows has no parent
+    dir="$parent"
+  done
+  return 0
 }
 
 # edit_targets <hook input, flattened> → the files the tool call writes, one per line;

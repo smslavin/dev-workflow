@@ -83,6 +83,19 @@ out="$(printf '{"tool_name":"edit","tool_input":{"path":"%s"}}' "$B" |
   env CLAUDE_PROJECT_DIR="$repo" "$sh" "$here/hooks/guard-paths.sh" 2>/dev/null)"
 check "deny JSON on stdout" "$out" '{"permissionDecision":"deny","permissionDecisionReason":"BLOCKED: build/x: generated \"build\" output"}'
 
+# Rules come from the workflow.json above the edited file, not the session folder.
+guard "session opened in the parent folder" 2 "$repo/build/x" CLAUDE_PROJECT_DIR="$tmp"
+guard "session in another repo" 2 "$repo/build/x" CLAUDE_PROJECT_DIR="$tmp/elsewhere"
+raw "relative path, session in the parent folder" 2 "{\"tool_name\":\"edit\",\"tool_input\":{\"path\":\"repo with space/build/x\"}}" CLAUDE_PROJECT_DIR="$tmp"
+outer="$tmp/outer"; inner="$outer/inner"
+mkdir -p "$outer/.claude" "$inner/.claude"
+printf '{"protected":[{"path":"inner/gen/*","reason":"outer rule"}],"format":{"txt":"tr-upper"}}' > "$outer/.claude/workflow.json"
+printf '{"protected":[{"path":"out/*","reason":"inner rule"}]}' > "$inner/.claude/workflow.json"
+guard "nested repo: its own rule" 2 "$inner/out/x" CLAUDE_PROJECT_DIR="$tmp"
+guard "nested repo: the outer repo's rule still holds" 2 "$inner/gen/x" CLAUDE_PROJECT_DIR="$tmp"
+guard "nested repo: ordinary file" 0 "$inner/src/x" CLAUDE_PROJECT_DIR="$tmp"
+guard "outer repo: inner rule is relative to inner" 0 "$outer/out/x" CLAUDE_PROJECT_DIR="$tmp"
+
 mkdir -p "$repo/.claude/state"; printf '#5 abc123\r\n' > "$repo/.claude/state/tests-locked"
 guard "tests locked" 2 "$repo/tests/test_a.py"
 guard "doc-as-test locked" 2 "$repo/03_example/README.md"
@@ -118,6 +131,7 @@ helper "rel, git bash root" "build/x" "rel_path \"\$(norm_path '/c/Users/me/r')\
 helper "rel, outside" "" "rel_path \"\$(norm_path 'C:/Users/me/r')\" \"\$(norm_path 'D:/r/build/x')\""
 got="$("$sh" -c ". '$here/hooks/lib/common.sh'; norm_path 'a\\b'")"
 check "not windows: backslash kept" "$got" 'a\b'
+helper "walk up stops at the drive" "" "config_roots 'c:/nowhere/a/b'"
 
 # format: fake formatters upper-case the file
 bin="$tmp/bin"; mkdir -p "$bin"
@@ -141,6 +155,14 @@ fmtj "vscode read_file left alone" "{\"tool_name\":\"read_file\",\"tool_input\":
 printf 'abc\n' > "$repo/h.txt"
 fmtj "vscode apply_patch, both files" "{\"tool_name\":\"apply_patch\",\"tool_input\":{\"input\":\"*** Begin Patch\\n*** Update File: $repo/h.txt\\n*** Add File: $repo/i.txt\\n*** End Patch\"}}" i.txt ABC
 check "format vscode apply_patch, first file" "$(cat "$repo/h.txt")" ABC
+printf 'abc\n' > "$inner/k.txt"
+printf '{"tool_input":{"file_path":"%s"}}' "$inner/k.txt" |
+  env PATH="$bin:$PATH" CLAUDE_PROJECT_DIR="$tmp" "$sh" "$here/hooks/format.sh"
+check "format nearest workflow.json wins" "$(cat "$inner/k.txt")" abc
+printf 'abc\n' > "$outer/k.txt"
+printf '{"tool_input":{"file_path":"%s"}}' "$outer/k.txt" |
+  env PATH="$bin:$PATH" CLAUDE_PROJECT_DIR="$tmp" "$sh" "$here/hooks/format.sh"
+check "format session in the parent folder" "$(cat "$outer/k.txt")" ABC
 fmt "by extension" a.txt ABC
 fmt "format_skip" vendor/b.txt abc
 fmt "no formatter for extension" c.md abc

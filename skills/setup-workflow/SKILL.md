@@ -100,8 +100,8 @@ by default, and bash fails on a CRLF script with `$'\r': command not found`.
   match behavior), fix small mechanical cases in a separate commit and list them. Anything
   bigger becomes an issue.
 - Probe the hooks: pipe `{"tool_input":{"file_path":"<repo>/<protected path>"}}` into
-  `${CLAUDE_PLUGIN_ROOT}/hooks/guard-paths.sh` with `CLAUDE_PROJECT_DIR` set, and expect
-  exit 2; probe `format.sh` on a throwaway file and delete it.
+  `${CLAUDE_PLUGIN_ROOT}/hooks/guard-paths.sh` and expect exit 2 (the hook finds the repo
+  from the file path); probe `format.sh` on a throwaway file and delete it.
 
 ## 5. Hand off
 
