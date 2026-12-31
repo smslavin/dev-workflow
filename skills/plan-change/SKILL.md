@@ -55,3 +55,13 @@ git add docs/plans/<file> && git commit -m "Plan #<n>: <title>"
   ends with `VERIFY OK` + a local review using REVIEW.md. Set the plan's status to `done`.
 - The PR body includes `Closes #<n>`, so merging it closes the issue. Do not close the
   issue by hand.
+- The PR body also records the verify run, so it outlives the terminal. Commit first, run
+  `scripts/verify.sh` with a clean `git status`, then copy what it printed:
+
+  ```
+  Verified at <git rev-parse --short HEAD>: `<command, with its flags>` ends with `VERIFY OK` (<test counts>)
+  ```
+
+  Leave out the counts if the run printed none. The line holds only for that commit:
+  after pushing more commits, run it again and update the line. Never write it for a run
+  that failed or did not happen; say what is unverified instead.

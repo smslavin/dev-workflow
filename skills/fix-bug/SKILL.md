@@ -56,5 +56,16 @@ Review the diff against REVIEW.md. If this bug class has now bitten twice, add a
 to CLAUDE.md (a convention) or a test or hook (a rule that must always hold), and say
 which in the summary. The PR body includes `Closes #<n>`; merging it closes the issue.
 
+The PR body also records the verify run. Commit first, run `scripts/verify.sh` with a
+clean `git status`, then copy what it printed:
+
+```
+Verified at <git rev-parse --short HEAD>: `<command, with its flags>` ends with `VERIFY OK` (<test counts>)
+```
+
+Leave out the counts if the run printed none. The line holds only for that commit: after
+pushing more commits, run it again and update the line. Never write it for a run that
+failed or did not happen; say what is unverified instead.
+
 A bug fix that needs more than a few lines of design goes through plan-change after
 step 2: the committed failing test becomes the plan's "Proof".

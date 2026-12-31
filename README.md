@@ -7,7 +7,7 @@ issue → plan → verify → review, and the rules that must hold are hooks, no
 |---|---|---|
 | Intent | problem, outcome, constraints, open questions | the GitHub issue |
 | Plan | files, order, risks, proof | `docs/plans/gh-<n>-<slug>.md` |
-| Verify | what CI runs, locally, ending in `VERIFY OK` | `scripts/verify.sh` |
+| Verify | what CI runs, locally, ending in `VERIFY OK` | `scripts/verify.sh`; the result and its commit go in the PR description |
 | Review | the review passes and what counts as Important | `REVIEW.md` |
 
 ## What's in it
